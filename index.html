@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <title>Mini Clicker</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <style>
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, sans-serif;
+      background: var(--tg-theme-bg-color, #141414);
+      color: var(--tg-theme-text-color, #ffffff);
+      display: grid;
+      place-items: center;
+      min-height: 100vh;
+      touch-action: manipulation;
+    }
+    .box { text-align: center; padding: 20px; }
+    #score { font-size: 48px; font-weight: 700; margin: 12px 0; }
+    #tap-btn {
+      width: 160px; height: 160px; border-radius: 50%;
+      border: 0; font-size: 20px; font-weight: 700; cursor: pointer;
+      background: var(--tg-theme-button-color, #6c5ce7);
+      color: var(--tg-theme-button-text-color, #ffffff);
+    }
+    #upgrade-btn {
+      margin-top: 20px; padding: 10px 16px; border-radius: 10px;
+      border: 1px solid var(--tg-theme-hint-color, #444);
+      background: transparent; color: inherit; cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <div class="box">
+    <div id="user-label">Загрузка...</div>
+    <div id="score">0</div>
+    <button id="tap-btn">ТАП</button><br />
+    <button id="upgrade-btn">Апгрейд (+1 sila) — 10</button>
+  </div>
+  <script src="app.js"></script>
+</body>
+</html>
