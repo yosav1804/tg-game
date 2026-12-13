@@ -23,11 +23,6 @@
       padding: 20px;
       box-sizing: border-box;
     }
-    .total-badge {
-      margin-top: 8px;
-      font-size: 14px;
-      opacity: 0.85;
-    }
     #score { font-size: 48px; font-weight: 700; margin: 12px 0; }
     #tap-btn {
       width: 160px; height: 160px; border-radius: 50%;
@@ -35,39 +30,30 @@
       background: var(--tg-theme-button-color, #6c5ce7);
       color: var(--tg-theme-button-text-color, #ffffff);
     }
-    #upgrade-btn, .add-btn {
-      margin-top: 16px; padding: 10px 16px; border-radius: 10px;
-      border: 1px solid var(--tg-theme-hint-color, #444);
-      background: transparent; color: inherit; cursor: pointer;
-    }
-    .board {
-      margin-top: 24px;
-      text-align: left;
-      border: 1px solid var(--tg-theme-hint-color, #333);
-      border-radius: 12px;
-      padding: 12px;
-    }
-    .board-title {
-      font-size: 15px;
-      font-weight: 700;
-      margin-bottom: 10px;
-    }
-    table {
-      width: 100%;
-      border-collapse: collapse;
-      font-size: 14px;
-    }
-    th, td {
-      padding: 6px 4px;
-      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-    }
-    th { opacity: 0.75; font-weight: 600; }
-    td:last-child, th:last-child { text-align: right; }
-    .row-actions {
+    .actions {
       display: flex;
-      gap: 8px;
-      justify-content: center;
-      flex-wrap: wrap;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+      margin-top: 20px;
+    }
+    #upgrade-btn, #invite-btn {
+      padding: 10px 16px;
+      border-radius: 10px;
+      border: 1px solid var(--tg-theme-hint-color, #444);
+      background: transparent;
+      color: inherit;
+      cursor: pointer;
+      font-size: 15px;
+    }
+    #invite-btn {
+      border-color: var(--tg-theme-button-color, #6c5ce7);
+      font-weight: 600;
+    }
+    #invite-status {
+      min-height: 18px;
+      font-size: 13px;
+      opacity: 0.8;
     }
   </style>
 </head>
@@ -75,25 +61,11 @@
   <div class="box">
     <div id="user-label">Запуск...</div>
     <div id="score">0</div>
-    <div id="total-score" class="total-badge">Общий счёт: 0</div>
-    <button id="tap-btn">ТАП</button><br />
-    <button id="upgrade-btn">Апгрейд (+1 сила) — 10</button>
-
-    <div class="board">
-      <div class="board-title">Таблица рекордов среди друзей</div>
-      <table>
-        <thead>
-          <tr>
-            <th>#</th>
-            <th>Игрок</th>
-            <th>Рекорд</th>
-          </tr>
-        </thead>
-        <tbody id="leaderboard-body"></tbody>
-      </table>
-      <div class="row-actions">
-        <button id="add-friend-btn" class="add-btn">+ Добавить / обновить друга</button>
-      </div>
+    <button id="tap-btn">ТАП</button>
+    <div class="actions">
+      <button id="upgrade-btn">Апгрейд (+1 сила) — 10</button>
+      <button id="invite-btn">Пригласить друзей</button>
+      <div id="invite-status"></div>
     </div>
   </div>
   <script>
@@ -104,85 +76,34 @@
         tg.expand();
       }
 
-      const user = tg && tg.initDataUnsafe && tg.initDataUnsafe.user;
-      const myName = user
-        ? (user.first_name || user.username || "\u0418\u0433\u0440\u043e\u043a")
-        : "\u0422\u044b";
+      const GAME_URL = "https://yosav1804.github.io/tg-game/";
 
-      const state = JSON.parse(localStorage.getItem("tg_clicker_v2") || "null") || {
+      const state = JSON.parse(localStorage.getItem("tg_clicker_v1") || "null") || {
         score: 0,
-        best: 0,
         power: 1,
         upgradeCost: 10,
-        friends: [
-          { name: myName, score: 0, isMe: true }
-        ]
       };
 
       const scoreEl = document.getElementById("score");
-      const totalEl = document.getElementById("total-score");
       const tapBtn = document.getElementById("tap-btn");
       const upgradeBtn = document.getElementById("upgrade-btn");
+      const inviteBtn = document.getElementById("invite-btn");
+      const inviteStatusEl = document.getElementById("invite-status");
       const userEl = document.getElementById("user-label");
-      const tbodyEl = document.getElementById("leaderboard-body");
-      const addFriendBtn = document.getElementById("add-friend-btn");
 
+      const user = tg && tg.initDataUnsafe && tg.initDataUnsafe.user;
       userEl.textContent = user
-        ? "\u0418\u0433\u0440\u043e\u043a: " + myName
+        ? "\u0418\u0433\u0440\u043e\u043a: " + (user.first_name || user.username || "\u0411\u0435\u0437 \u0438\u043c\u0435\u043d\u0438")
         : "\u0420\u0435\u0436\u0438\u043c \u0431\u0440\u0430\u0443\u0437\u0435\u0440\u0430";
 
-      function syncMyRecord() {
-        if (state.score > state.best) {
-          state.best = state.score;
-        }
-        const me = state.friends.find(function (item) { return item.isMe; });
-        if (me) {
-          me.name = myName;
-          me.score = Math.max(me.score || 0, state.best);
-        } else {
-          state.friends.push({ name: myName, score: state.best, isMe: true });
-        }
-      }
-
       function save() {
-        syncMyRecord();
-        localStorage.setItem("tg_clicker_v2", JSON.stringify(state));
-      }
-
-      function renderLeaderboard() {
-        syncMyRecord();
-        const sorted = state.friends.slice().sort(function (a, b) {
-          return (b.score || 0) - (a.score || 0);
-        });
-
-        const totalSum = sorted.reduce(function (acc, item) {
-          return acc + (Number(item.score) || 0);
-        }, 0);
-        totalEl.textContent = "\u041e\u0431\u0449\u0438\u0439 \u0441\u0447\u0451\u0442: " + totalSum;
-
-        tbodyEl.innerHTML = "";
-        sorted.forEach(function (item, idx) {
-          const tr = document.createElement("tr");
-          const rankTd = document.createElement("td");
-          const nameTd = document.createElement("td");
-          const ptsTd = document.createElement("td");
-
-          rankTd.textContent = String(idx + 1);
-          nameTd.textContent = item.name + (item.isMe ? " (\u0432\u044b)" : "");
-          ptsTd.textContent = String(item.score || 0);
-
-          tr.appendChild(rankTd);
-          tr.appendChild(nameTd);
-          tr.appendChild(ptsTd);
-          tbodyEl.appendChild(tr);
-        });
+        localStorage.setItem("tg_clicker_v1", JSON.stringify(state));
       }
 
       function render() {
         scoreEl.textContent = state.score;
         upgradeBtn.textContent = "\u0410\u043f\u0433\u0440\u0435\u0439\u0434 (+" + state.power + " \u0441\u0438\u043b\u0430) \u2014 " + state.upgradeCost;
         upgradeBtn.disabled = state.score < state.upgradeCost;
-        renderLeaderboard();
       }
 
       tapBtn.addEventListener("pointerdown", function () {
@@ -202,25 +123,29 @@
         render();
       });
 
-      addFriendBtn.addEventListener("click", function () {
-        const friendName = window.prompt("\u0418\u043c\u044f \u0434\u0440\u0443\u0433\u0430:");
-        if (!friendName || !friendName.trim()) return;
-        const cleanName = friendName.trim();
-        const rawScore = window.prompt("\u0420\u0435\u043a\u043e\u0440\u0434 \u0434\u0440\u0443\u0433\u0430 (\u0447\u0438\u0441\u043b\u043e):");
-        const parsedScore = Number(rawScore);
-        if (!Number.isFinite(parsedScore) || parsedScore < 0) return;
+      inviteBtn.addEventListener("click", function () {
+        const shareText = "\u0417\u0430\u043b\u0435\u0442\u0430\u0439 \u0432 \u043a\u043b\u0438\u043a\u0435\u0440! \u0423 \u043c\u0435\u043d\u044f \u0443\u0436\u0435 " + state.score + " \u043e\u0447\u043a\u043e\u0432:";
+        const shareUrl = "https://t.me/share/url?url=" + encodeURIComponent(GAME_URL) + "&text=" + encodeURIComponent(shareText);
 
-        const existing = state.friends.find(function (item) {
-          return !item.isMe && item.name.toLowerCase() === cleanName.toLowerCase();
-        });
-        if (existing) {
-          existing.score = Math.floor(parsedScore);
-        } else {
-          state.friends.push({ name: cleanName, score: Math.floor(parsedScore), isMe: false });
+        if (tg && typeof tg.openTelegramLink === "function") {
+          tg.openTelegramLink(shareUrl);
+          if (tg.HapticFeedback) tg.HapticFeedback.impactOccurred("medium");
+          inviteStatusEl.textContent = "\u041e\u0442\u043a\u0440\u044b\u0442\u043e \u043e\u043a\u043d\u043e \u043e\u0442\u043f\u0440\u0430\u0432\u043a\u0438 \u0432 Telegram";
+          return;
         }
 
-        save();
-        render();
+        if (navigator.share) {
+          navigator.share({ title: "Mini Clicker", text: shareText, url: GAME_URL }).catch(function () {});
+          return;
+        }
+
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(shareText + " " + GAME_URL).then(function () {
+            inviteStatusEl.textContent = "\u0421\u0441\u044b\u043b\u043a\u0430 \u0438 \u0441\u0447\u0451\u0442 \u0441\u043a\u043e\u043f\u0438\u0440\u043e\u0432\u0430\u043d\u044b";
+          }).catch(function () {
+            inviteStatusEl.textContent = GAME_URL;
+          });
+        }
       });
 
       render();
